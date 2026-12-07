@@ -1,0 +1,134 @@
+离线展册签收凭件与阅览终端核验演示（catalogdesk，仅标准库）
+==============================================================================
+状态根目录：/tmp/catalogdesk-demo
+核心问题：两份同名《灯市图录》（第壹期/第贰期），终端凭签名签收凭件 +
+逐字节指纹 + 章界 + 批准来路证明打开的是已验收版本；逐章核验、陆续开放。
+
+
+场景一　同名两册完整馆册 · 核验 · 真实读取回执 · 调包/篡改
+------------------------------------------------------------------------------
+  R1《dengshi-tulu-iss1-accepted》 receipt=signoff-dengshi-iss1
+    bundle_sha256=c7d5be604586ad8d4e66d611471fe62195c4448496e3a61f5784e4209bc4e9aa
+  R2《dengshi-tulu-iss2-accepted》 receipt=signoff-dengshi-iss2
+    bundle_sha256=aa59b0b67ab81d41facec3238a54c07ac0c6c3f6f68772bcc614e6595e0a17e2
+  取件：R1 {'items': 5, 'assembled': True, 'verdict': 'confirmed', 'round': {'day': 1, 'round': 1, 'at': '2026-12-07T03:12:18+00:00', 'purpose': 'fetch:dengshi-tulu-iss1-accepted:both'}}；R2 {'items': 5, 'assembled': True, 'verdict': 'confirmed', 'round': {'day': 2, 'round': 1, 'at': '2026-12-07T03:12:18+00:00', 'purpose': 'fetch:dengshi-tulu-iss2-accepted:both'}}
+  R1 读取回执：
+    ch1 第一章 灯市初张 指纹=2089337dfe5151851c2a… 来源=bundle 回执=read-8c6ca5 签名验真=True
+    ch2 第二章 桥头听灯 指纹=e5a2d61609fbbfd49ce2… 来源=bundle 回执=read-146fc6 签名验真=True
+    ch3 第三章 归人提灯 指纹=7c12abe1bcfb6b582def… 来源=bundle 回执=read-aa252c 签名验真=True
+  R2 读取回执：
+    ch1 第一章 秋灯开坊 指纹=36e55ee58733a5b07cbb… 来源=bundle 回执=read-3a7ff5 签名验真=True
+    ch2 第二章 灯匠手札 指纹=6b3b0902f501a3a0db4f… 来源=bundle 回执=read-510c62 签名验真=True
+    ch3 第三章 月下灯河 指纹=60cbcbcaafe6b8dc78a2… 来源=bundle 回执=read-ae14c3 签名验真=True
+  重启持久化：{'history_count': 6, 'receipt_count': 6, 'reread_receipt': 'read-29c19e', 'ch1_open_count': 2}
+  调包终端：{'verdict': 'binding_mismatch_pending_check', 'pending_chapters': 3, 'open_block_code': 'chapter_pending_check', 'cross_errors': ['bundle_digest_mismatch', 'manifest_digest_mismatch', 'receipt_chapter_claim_mismatch:ch1', 'receipt_chapter_claim_mismatch:ch2', 'receipt_chapter_claim_mismatch:ch3']}
+  篡改核验错误：['bundle_digest_mismatch', 'manifest_digest_mismatch', 'bundle_malformed', 'bundle_length_mismatch', 'body_digest_mismatch', 'chapter_missing:ch1', 'chapter_missing:ch2', 'chapter_missing:ch3']
+
+场景二　正常中断与跨天重领续传（借出机每天一轮）
+------------------------------------------------------------------------------
+  整卷分块数=15；中断信息：第 1 天第 1 轮联络在交付 4 项后中断（模拟正常断线，已收块均落检查点）
+  中断后检查点：{'release_id': 'dengshi-tulu-iss1-accepted', 'receipt_id': 'signoff-interrupt-iss1', 'chunk_count': 3, 'received_chunk_bytes': 384, 'total_bundle_bytes': 1858, 'missing_chunk_indexes': [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], 'chapter_pieces': [], 'bundle_assembled': False, 'rounds_used': 1}
+  中断后判定=partially_verified；当天二轮被拒=True
+  次日续传：{'day': 2, 'delivered_items': 12, 'resume_chunk_keys': ['3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14'], 'assembled': True, 'verdict': 'confirmed'}
+  重领后开 ch2 回执=read-3ba47a
+  终端状态（重领完成后）：
+    阅览终端 term-interrupt-01（中断重领验证终端） 获准馆别=hall-old
+    当前阅读许可 lic-interrupt-old：章节范围=['*']，发行范围=['*']，有效期至 2126-11-13T03:12:18+00:00
+    缓存空间：0 个指纹块 / 0 字节（配额 20000000）
+      · 《灯市图录》第壹期·春灯 release=dengshi-tulu-iss1-accepted 凭件=signoff-interrupt-iss1 判定=confirmed
+        整卷指纹=c7d5be604586ad8d4e66d611471fe62195c4448496e3a61f5784e4209bc4e9aa
+        [✓] ch1 第一章 灯市初张 来源=bundle 指纹=2089337dfe515185…
+        [✓] ch2 第二章 桥头听灯 来源=bundle 指纹=e5a2d61609fbbfd4…
+        [✓] ch3 第三章 归人提灯 来源=bundle 指纹=7c12abe1bcfb6b58…
+        现在即可查范围：['ch1', 'ch2', 'ch3']
+    过往真实开放记录：1 条（opens.jsonl，重启不丢）
+
+场景三　单变正式版改变核验内容 · 冻结凭件 · 换获准章节
+------------------------------------------------------------------------------
+  R1  章指纹：{'ch1': '2089337dfe5151851c2aec3d10d593ea45b81ed8cbbcd05b646f17f606e9fe48', 'ch2': 'e5a2d61609fbbfd49ce2cdfccd0e35f32705665e7877a25604ec2890b078788a', 'ch3': '7c12abe1bcfb6b582def7d5acf45ba1c7899f37c7909d4daa572d3ce19eb6d2e'}
+  R1.1章指纹：{'ch1': '2089337dfe5151851c2aec3d10d593ea45b81ed8cbbcd05b646f17f606e9fe48', 'ch2': 'e5354590c22b1ae23a72df02ce9db02156f90f9f8d0d40a6aff3a826ee191c02', 'ch3': '7c12abe1bcfb6b582def7d5acf45ba1c7899f37c7909d4daa572d3ce19eb6d2e'}
+  冻结凭件文件 sha 前后一致：True
+  冻结凭件验单变字节的错误：['bundle_digest_mismatch', 'manifest_digest_mismatch', 'receipt_chapter_claim_mismatch:ch2']
+  对照通过：R1=True R1.1=True
+  许可 ch1/ch2 时可读范围=['ch1', 'ch2']，ch3 拒绝码=permission_denied
+  换许可 ch2/ch3 后可读范围=['ch2', 'ch3']，ch1 拒绝码=permission_denied
+  换权后 ch1 过往记录=2026-12-07T03:12:18+00:00
+  老馆旧许可仍有效=True
+  终端状态（换权后）：
+    阅览终端 term-hecheng-01（合成教室一号阅览终端（旧机型）） 获准馆别=hall-old
+    当前阅读许可 lic-old-ch23：章节范围=['ch2', 'ch3']，发行范围=['*']，有效期至 2126-11-13T03:12:18+00:00
+    缓存空间：0 个指纹块 / 0 字节（配额 20000000）
+      · 《灯市图录》第壹期·春灯 release=dengshi-tulu-iss1-accepted 凭件=signoff-frozen-iss1 判定=confirmed
+        整卷指纹=c7d5be604586ad8d4e66d611471fe62195c4448496e3a61f5784e4209bc4e9aa
+        [✓] ch1 第一章 灯市初张 来源=bundle 指纹=2089337dfe515185…
+        [✓] ch2 第二章 桥头听灯 来源=bundle 指纹=e5a2d61609fbbfd4…
+        [✓] ch3 第三章 归人提灯 来源=bundle 指纹=7c12abe1bcfb6b58…
+        现在即可查范围：['ch2', 'ch3']
+    过往真实开放记录：4 条（opens.jsonl，重启不丢）
+
+场景四　旧终端小落盘 · 未变章同指纹重用 · 老馆许可有效
+------------------------------------------------------------------------------
+  第1天：{'delivered': [{'kind': 'receipt', 'key': 'signoff-old-iss1', 'bytes': 4239}, {'kind': 'chapter', 'key': 'ch1', 'bytes': 306}, {'kind': 'chapter', 'key': 'ch2', 'bytes': 273}], 'round': {'day': 1, 'round': 1, 'at': '2026-12-07T03:12:18+00:00', 'purpose': 'fetch:dengshi-tulu-iss1-accepted:chapters'}}
+  第2天：{'delivered': [{'kind': 'receipt', 'key': 'signoff-old-r11', 'bytes': 4255}, {'kind': 'chapter', 'key': 'ch2', 'bytes': 273}], 'round': {'day': 2, 'round': 1, 'at': '2026-12-07T03:12:18+00:00', 'purpose': 'fetch:dengshi-tulu-iss1-r11:chapters'}, 'content_bytes_written': 273, 'new_cache_bytes_written': 273}（变化章载荷 273 字节）
+  指纹重用事件：[('s1-r11', 'ch1')]
+  ch1 跨版本同一指纹：2089337dfe5151851c2aec3d10d593ea45b81ed8cbbcd05b646f17f606e9fe48
+  ch2 指纹 R1=e5a2d61609fbbfd4 → R1.1=e5354590c22b1ae2
+  缓存统计：{'blob_count': 3, 'used_bytes': 852, 'quota_bytes': 65536, 'within_quota': True}
+  开放史：[('cepted', 'ch1', 'read-cb9565'), ('s1-r11', 'ch1', 'read-401903'), ('s1-r11', 'ch2', 'read-f22739')]
+  联络轮日程：{'day': 2, 'rounds_per_day': 1, 'rounds_used_today': 1}
+  R1.1 现在即可查范围=['ch1', 'ch2']；等待代价={'bundle_assembled': False, 'missing_chunk_indexes': [0, 1, 2, 3], 'remaining_bytes': 1880, 'round_budget': 8192, 'additional_contact_rounds_estimate': 1, 'note': '章节级核验已开放的章可立即查；整卷补齐还需的联络轮数按每轮字节预算估算；借出机每天只接一轮，中断重领至少跨到下一天。'}
+  终端状态（第2天升级后）：
+    阅览终端 term-hecheng-01（合成教室一号阅览终端（旧机型）） 获准馆别=hall-old
+    当前阅读许可 lic-old-forever-ch12：章节范围=['ch1', 'ch2']，发行范围=['*']，有效期至 2126-11-13T03:12:18+00:00
+    缓存空间：3 个指纹块 / 852 字节（配额 65536）
+      · 《灯市图录》第壹期·春灯 release=dengshi-tulu-iss1-accepted 凭件=signoff-old-iss1 判定=partially_verified
+        整卷指纹=c7d5be604586ad8d4e66d611471fe62195c4448496e3a61f5784e4209bc4e9aa
+        [✓] ch1 第一章 灯市初张 来源=cache_reuse 指纹=2089337dfe515185…
+        [✓] ch2 第二章 桥头听灯 来源=cache_reuse 指纹=e5a2d61609fbbfd4…
+        […未到] ch3 第三章 归人提灯 来源=- 指纹=7c12abe1bcfb6b58…
+        现在即可查范围：['ch1', 'ch2']
+        补齐等待代价：尚缺 1858 字节，按每轮 8192 字节估计还需 1 个联络轮（每天一轮）
+      · 《灯市图录》第壹期·春灯（单字订正正式版） release=dengshi-tulu-iss1-r11 凭件=signoff-old-r11 判定=partially_verified
+        整卷指纹=8dedec3e77f20645900f776e140064bdb15f08abad0418bd2b63edcba3ab68fb
+        [✓] ch1 第一章 灯市初张 来源=cache_reuse 指纹=2089337dfe515185…
+        [✓] ch2 第二章 桥头听灯 来源=cache_reuse 指纹=e5354590c22b1ae2…
+        […未到] ch3 第三章 归人提灯 来源=- 指纹=7c12abe1bcfb6b58…
+        现在即可查范围：['ch1', 'ch2']
+        补齐等待代价：尚缺 1880 字节，按每轮 8192 字节估计还需 1 个联络轮（每天一轮）
+    过往真实开放记录：3 条（opens.jsonl，重启不丢）
+
+==============================================================================
+检查清单（30 项）
+==============================================================================
+  [PASS] 同名两册：书名与称号完全相同  —— 灯市图录 / dengshi-tulu
+  [PASS] 同名两册是合法不同版本：release/凭件/整卷指纹均不同  —— R1=c7d5be604586ad8d R2=aa59b0b67ab81d41
+  [PASS] 第壹期三章核验通过并出具可验真读取回执  —— confirmed
+  [PASS] 第贰期三章核验通过，正文确为秋灯版而非春灯版  —— confirmed
+  [PASS] 重启后开放史/读取回执持久，重复打开计数累加  —— opens=6 receipts=6 count=2
+  [PASS] 同名调包：R2 字节对 R1 冻结凭件被拒，章节进入待核查且不能开读
+  [PASS] 反向调包同样被拒  —— 
+  [PASS] 单字节篡改被内容指纹核验捕获  —— 
+  [PASS] 对照：同份凭件对同份字节核验通过  —— 
+  [PASS] 中断发生且已收 3 个块落检查点（收据+3块共4项后断线）  —— msg=第 1 天第 1 轮联络在交付 4 项后中断（模拟正常断线，已收块均落检查点）; chunks=3; files=3
+  [PASS] 中断时整卷未齐、章节尚不可开（等待代价可见）  —— partially_verified
+  [PASS] 借出机每天只接一轮：当天第二轮被拒
+  [PASS] 次日新一轮重领只补缺失块、不重发已落盘块  —— resume_keys=['3', '4', '5']...['13', '14'] total=15
+  [PASS] 重领完成后整卷指纹核验通过并能真实打开第二章（含原错字版）  —— read-3ba47a
+  [PASS] 单变正式版只改 ch2：ch1/ch3 指纹逐字相同，ch2 改变
+  [PASS] 冻结的同份签收凭件在全过程中字节未变  —— 25719b0fe3647607
+  [PASS] 冻结 R1 凭件拒绝单变 R1.1 字节（该验的内容随正式版改变）
+  [PASS] 对照通过：R1 凭件配 R1 字节、R1.1 凭件配 R1.1 字节  —— 
+  [PASS] 换权限前实际可读范围恰为获准的 ch1/ch2，ch3 被许可拒绝
+  [PASS] 同一冻结凭件/同一馆册字节，接入端换获准章节后实际可读范围变为 ch2/ch3
+  [PASS] 换权限后过往 ch1 开放记录仍在；老馆旧许可在有效期内
+  [PASS] 第1天旧终端只领获准的 ch1/ch2 并真实开放 ch1  —— 3
+  [PASS] 每天只接一轮：第1天当天第二轮被拒  —— 
+  [PASS] 第2天升级单变版：本轮只新落盘变化的 ch2 一小部分，ch1 走指纹重用
+  [PASS] 未变章 ch1 跨版本同指纹、同正文，按同一可信指纹重用  —— 2089337dfe515185
+  [PASS] 变化章 ch2 取到新字节并核验开放，正文为鼎沸订正版  —— e5354590c22b1ae2
+  [PASS] 缓存按指纹去重：旧 ch1/旧 ch2/新 ch2 共 3 个块，配额内
+  [PASS] 老馆阅读许可在当前日期仍有效，覆盖新发行版 ch1  —— 2126-11-13T03:12:18+00:00
+  [PASS] 第2天用满一轮后当天再联络仍被拒；开放史完整保留 3 次真实打开
+  [PASS] 系统给出先可查范围与补齐等待代价：R1.1 获准 ch1/ch2 立即在列
+
+结果：30/30 项检查通过。

@@ -43,6 +43,26 @@ python3 -m unittest discover -s tests -v
 python3 -m proofdesk test
 ```
 
+## 续篇：离线展册签收与阅览终端（`catalogdesk`）
+
+同一模拟世界的第二条链路，回答“两份同名离线展册，终端如何证明打开的是已验收版本”：
+
+```bash
+python3 -m catalogdesk demo --state /tmp/catalogdesk-demo --fresh
+python3 -m catalogdesk test
+```
+
+- 编录服务签发与**具体字节**绑定的离线版签收凭件（整卷/逐章 SHA-256、真实章界、
+  编录→验收批准链签名），并从正式正文按章界导出章节；
+- 阅览终端独立持有接收文件、获准馆别、章节许可与内容寻址缓存，**逐章核验通过才开放**，
+  不符则进“待核查”，每次真实开章出具终端签名的读取回执并写入持久开放史；
+- 四个场景 30 项检查全绿：同名两期合法不同版、中断跨天重领续传、单变正式版改变核验内容
+  （冻结凭件拒新字节）、换获准章节得到不同可读范围、旧终端仅落盘变化小部分并按同指纹重用未变章、
+  老馆许可长期有效、借出机每天一轮。
+- 设计与证据对照见 [`CATALOGDESK-README.md`](CATALOGDESK-README.md)；
+  第一步基线短测（稿件候审 `baseline_checks/pending.py`、经办留名 `baseline_checks/actor.py`）
+  在 Git worktree 基线检出中的运行结论见 [`BASELINE-FINDINGS.md`](BASELINE-FINDINGS.md)。
+
 ## 一次真实主故事
 
 `python -m proofdesk demo` 会完成并持久化以下修订：

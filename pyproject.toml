@@ -9,7 +9,7 @@ description = "Local author delegation desk, proofreading terminal, trusted cabi
 requires-python = ">=3.10"
 
 [tool.setuptools.packages.find]
-include = ["proofdesk*"]
+include = ["proofdesk*", "catalogdesk*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
